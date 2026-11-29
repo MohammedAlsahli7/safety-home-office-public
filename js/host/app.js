@@ -157,6 +157,7 @@ function position() {
   const nextBtn = controlsEl.querySelector('[data-go="next"]');
   return {
     id: introOn ? "intro" : sc.id, nextId: introOn ? "join" : nx ? nx.id : null, index: screen, total: SCREENS.length,
+    prevId: introOn ? "join" : screen > 0 ? SCREENS[screen - 1].id : null,
     shown: sc.card !== undefined && revealed.has(sc.card),
     nextLabel: sc.slide ? (nx ? "Next slide →" : "Last slide") : nextBtn ? nextBtn.textContent.trim() : "Next →", firstSlide: FIRST_SLIDE
   };
@@ -180,7 +181,7 @@ function queuePos(force = false) {
   if (!remoteKey || !relay || passive) return;
   posForce = posForce || force;
   clearTimeout(posTimer);
-  posTimer = setTimeout(() => { const f = posForce; posForce = false; sendPos(f); }, 250);   /* a quick run of presses sends only where it lands */
+  posTimer = setTimeout(() => { const f = posForce; posForce = false; sendPos(f); }, 100);   /* a quick run of presses sends only where it lands */
 }
 async function sendPos(force) {
   const key = remoteKey;

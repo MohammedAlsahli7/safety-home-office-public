@@ -191,6 +191,30 @@ const pairing = (() => {
 const REMOTE = !!pairing;
 let remoteRelay = null, rState = { players: {}, taps: {}, votes: {} }, rStatus = "connecting", posAt = 0, lastN = 0, statsTimer = null;
 let posChain = Promise.resolve(), cmdChain = Promise.resolve();
+let confirmed = null, pendingSince = 0, revertTimer = null, remoteNote = "", noteUntil = 0;
+/* What a press will do on the laptop, from what the phone already knows (the same rules as the laptop:
+   the introduction's Next and Back return to the QR code screen, a card with "Show answers" shows them
+   on the same screen, otherwise the next or previous screen). null: nothing to predict (the last slide). */
+function predict(a, s) {
+  if (!s) return null;
+  const at = (id, index, more = {}) => ({ ...s, id, index, shown: false, nextId: undefined, prevId: undefined, nextLabel: "Next →", screenStartedAt: Date.now(), predicted: true, ...more });
+  if (a === "intro") return s.id === "join" ? at("intro", s.index, { nextId: "join", prevId: "join" }) : s.id === "intro" ? at("join", s.index) : null;
+  if (s.id === "intro") return at("join", s.index);
+  if (a === "next") {
+    if (!s.shown && /Show answers/.test(s.nextLabel || "")) return { ...s, shown: true, nextLabel: "Next →", predicted: true };
+    return s.nextId ? at(s.nextId, s.index + 1, { prevId: s.id }) : null;
+  }
+  return s.prevId ? at(s.prevId, Math.max(0, s.index - 1), { nextId: s.id }) : null;
+}
+function revert() {
+  if (!pendingSince) return;
+  pendingSince = 0;
+  if (st && st.predicted && confirmed) accept({ ...confirmed, stats: st.stats });
+  confirmed = null;
+  remoteNote = "That press didn’t reach your laptop. Press again, or use the laptop or the clicker.";
+  noteUntil = Date.now() + 6000;
+  paintLink();
+}
 const okId = v => typeof v === "string" && /^[a-z0-9]{1,24}$/.test(v);
 const num = (v, d = 0) => (Number.isFinite(v) ? v : d);
 function onRemote(m, meta) {
@@ -201,11 +225,12 @@ function onRemote(m, meta) {
       if (!b || !Number.isFinite(b.at) || b.at <= posAt || !okId(b.id) || !(b.nextId === null || okId(b.nextId))) return;
       if (!(await verifyRemote(pairing.key, "pos", pairing.session, b, m.mac)) || b.at <= posAt) return;
       posAt = b.at;
+      pendingSince = 0; confirmed = null; clearTimeout(revertTimer);   /* the laptop's word is final */
       /* Timers: the laptop says how long ago each started; the relay says when it sent that */
       const sent = Number.isFinite(meta && meta.time) ? meta.time * 1000 : Date.now(), el = b.el || {};
       const since = v => (Number.isFinite(v) ? sent - v : 0);
       accept({
-        tab: "phone", build: BUILD, id: b.id, nextId: b.nextId, index: num(b.index), total: num(b.total, 1), shown: !!b.shown,
+        tab: "phone", build: BUILD, id: b.id, nextId: b.nextId, prevId: okId(b.prevId) ? b.prevId : null, index: num(b.index), total: num(b.total, 1), shown: !!b.shown,
         nextLabel: typeof b.nextLabel === "string" ? b.nextLabel.slice(0, 40) : "Next →", firstSlide: num(b.firstSlide),
         screenStartedAt: since(el.screen) || Date.now(), gameStartedAt: since(el.game), talkStartedAt: since(el.talk),
         stats: teamStats(rState), tools: { session: pairing.session, status: rStatus }
@@ -219,6 +244,12 @@ function onRemote(m, meta) {
 }
 function remoteCmd(a) {
   if (!remoteRelay) return;
+  /* Move at once to where the press will land; the laptop's next position confirms it or puts it right */
+  if (!pendingSince && st && !st.predicted) {
+    const p = predict(a, st);
+    if (p) { confirmed = st; accept(p); pendingSince = Date.now(); }
+  }
+  if (pendingSince) { clearTimeout(revertTimer); revertTimer = setTimeout(revert, 5000); }
   cmdChain = cmdChain.then(async () => {
     lastN = Math.max(Date.now(), lastN + 1);
     const b = { a, n: lastN };
@@ -248,7 +279,7 @@ addEventListener("hashchange", () => {
 });
 /* What's wrong with the link, if anything: shown under the header */
 function linkWarning() {
-  if (REMOTE) return rStatus === "live" ? "" : "Not connected. Check this phone’s mobile data: the game doesn’t open on the office Wi-Fi.";
+  if (REMOTE) return rStatus !== "live" ? "Not connected. Check this phone’s mobile data: the game doesn’t open on the office Wi-Fi." : Date.now() < noteUntil ? remoteNote : "";
   const now = Date.now();
   [...others].forEach(([t, at]) => { if (now - at > 10000) others.delete(t); });
   if (standingBy) return "The presenter tab this window follows is standing by: another tab took over the presentation. Press N in the tab you’re sharing to open its notes, and close this window.";
@@ -318,14 +349,15 @@ function paint() {
   if (!document.getElementById("script")) frame();
   const live = tokens(st.stats);
   /* On a card, Show answers keeps the same screen: say so, so the press visibly did something */
-  document.getElementById("pos").textContent = `${st.index + 1} / ${st.total}${st.shown ? " · answers on screen" : ""}`;
+  document.getElementById("pos").textContent = `${st.index + 1} / ${st.total}${st.shown ? " · answers on screen" : ""}${st.predicted ? " · sending…" : ""}`;
   document.getElementById("title").textContent = TITLES[st.id] || st.id;
   document.getElementById("next").textContent = st.nextLabel || "Next →";
   const intro = document.getElementById("intro");
   intro.hidden = st.id !== "join" && st.id !== "intro";
   intro.textContent = st.id === "intro" ? "← Back to the QR code" : "Show my introduction (I)";
   document.getElementById("target").textContent = TARGETS[st.id] ? `aim ${TARGETS[st.id]}` : "";
-  document.getElementById("next-title").textContent = st.nextId ? TITLES[st.nextId] || st.nextId : "The end";
+  /* Right after a press the phone doesn't know the screen after next yet: it fills in when the laptop confirms */
+  document.getElementById("next-title").textContent = st.nextId === undefined ? "…" : st.nextId ? TITLES[st.nextId] || st.nextId : "The end";
   const nextText = st.nextId ? scriptFor(st.nextId).split(/\n/)[0] : "";
   document.getElementById("next-first").innerHTML = nextText ? toHtml(nextText.length > 160 ? nextText.slice(0, 160) + "…" : nextText, live) : "";
   document.getElementById("reset").disabled = !(st.id in edits());

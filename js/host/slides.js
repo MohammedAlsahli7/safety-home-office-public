@@ -440,7 +440,7 @@ function awards(n, total, s) {
   return `
   <div class="slide">
     <div class="s-body" style="gap: 28px">
-      <h2 class="h">This morning’s awards</h2>
+      <h2 class="h">Today’s awards</h2>
       <div style="flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; min-height: 0">
         ${enough(cw.n) ? award(coworkerArt(tied.length ? tied : [top[0]]), "Coworker of the month", cwWinner, cwDetail) : award(coworkerArt([]), "Coworker of the month", "…", wait)}
         ${enough(st.n) ? award(eyeIcon, `Closest to ${st.goal} seconds`, `${st.best.toFixed(1)} s`, `${st.off ? `Only ${st.off.toFixed(1)} s off.` : "Spot on."} Unmute if it was you.`) : award(eyeIcon, `Closest to ${st.goal} seconds`, "…", wait)}

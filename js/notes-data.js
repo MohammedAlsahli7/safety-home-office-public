@@ -13,7 +13,7 @@ export const TITLES = {
   agenda: "Agenda (opening)", intro: "Introduction", join: "Join (QR code)", ...CARD_TITLES, wrap: "Wrap-up: reports on phones",
   moment: "Safety moment (opens the talk)", courses: "KPIs · Safety courses", phishing: "KPIs · Phishing", incidents: "KPIs · Safety, the big zero",
   title: "Uncertain times show up in the body", attention: "Attention", hours: "Hours", body: "Body", move: "Body · steps",
-  awards: "This morning’s awards", habits: "Three things for this week", close: "If the weeks feel heavy, say so",
+  awards: "Today’s awards", habits: "Three things for this week", close: "If the weeks feel heavy, say so",
   next: "Up next: the next presenter (keep sharing until they share)", discuss: "The floor is open (after the next item)", closing: "Closing: thank you and the reminder",
   sources: "Sources (only if someone asks)"
 };
@@ -153,7 +153,7 @@ Fuel: **one glass of water with every coffee.** Yesterday we drank {coffee} coff
 The good news: you don’t need 10,000. Around 7,000 a day already gets most of the benefit. So stand up when a call ends, and take the calls you only need to listen to on your feet.
 
 (If home days are already close to 7,000: “Most of us are nearly there. Keep it up.”)`,
-  awards: `Before we finish, this morning’s awards. Coworker of the month: {coworker}, with {coworkerVotes} votes. Closest to 20 seconds: {stare}. Unmute if it was you. And most caffeinated: {maxCoffee} in one day. Please drink some water.`,
+  awards: `Before we finish, today’s awards. Coworker of the month: {coworker}, with {coworkerVotes} votes. Closest to 20 seconds: {stare}. Unmute if it was you. And most caffeinated: {maxCoffee} in one day. Please drink some water.`,
   habits: `Three things for this week. Raise your screen to eye level. Mute the news alerts, and check the news when you choose. Stand up when a call ends.
 
 Tap the one you’ll start with.

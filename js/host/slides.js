@@ -4,6 +4,7 @@
 import { loadKpis, SAFETY_LABELS } from "../kpis.js";
 import { CONFESSIONS, HABITS, POSES, fmtSteps } from "../content.js";
 import { skeletonSVG } from "../skeleton.js";
+import { TILE_ART } from "../phone/art.js";
 import { C, f1, esc, enough, PHONE, callout, share, confess, lamp, qrSVG } from "./parts.js";
 
 const COWORKER = { cat: "The cat", kids: "The kids", door: "The doorbell", chat: "The family group chat" };
@@ -408,7 +409,15 @@ function move(n, total, s) {
 }
 
 /* ---------- 6 · Awards ---------- */
-const catIcon = `<svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true"><path d="M20 42 L24 14 L40 29 Q48 26 56 29 L72 14 L76 42 Q82 72 48 82 Q14 72 20 42 Z" fill="${C.tint}" stroke="${C.ink}" stroke-width="3" stroke-linejoin="round"/><ellipse cx="37" cy="49" rx="3.5" ry="5" fill="${C.ink}"/><ellipse cx="59" cy="49" rx="3.5" ry="5" fill="${C.ink}"/><path d="M44 59 H52 L48 64 Z" fill="${C.acc}"/><path d="M30 60 H12 M30 65 L14 70 M66 60 H84 M66 65 L82 70" stroke="${C.ink}" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+/* The coworker award shows the winner's own picture from the card, so it always matches the name under it
+   (every tied answer's picture on a tie, smaller; an empty frame until there are enough answers) */
+const coworkerArt = keys => {
+  const pics = keys.map(k => TILE_ART.coworker[k]).filter(Boolean).slice(0, 4);
+  const frame = (w, h, inner = "") => `<span style="display: block; flex: none; width: ${w}px; height: ${h}px; border-radius: 12px; background: ${C.panel2}; color: ${C.ink}">${inner}</span>`;
+  if (!pics.length) return `<span style="display: flex; height: 96px; align-items: center">${frame(128, 96)}</span>`;
+  const h = pics.length === 1 ? 96 : pics.length === 2 ? 72 : 44, w = Math.round(h * 4 / 3);
+  return `<span style="display: flex; gap: 8px; height: 96px; align-items: center">${pics.map(p => frame(w, h, p.replace("<svg ", '<svg style="display: block; width: 100%; height: 100%" '))).join("")}</span>`;
+};
 const eyeIcon = `<svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true"><path d="M8 48 Q48 10 88 48 Q48 86 8 48 Z" fill="${C.panel}" stroke="${C.ink}" stroke-width="3" stroke-linejoin="round"/><circle cx="48" cy="48" r="15" fill="${C.acc}"/><circle cx="48" cy="48" r="6.5" fill="${C.ink}"/><circle cx="52" cy="44" r="2.5" fill="#fff"/></svg>`;
 const cupIcon = `<svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true"><path d="M36 22 Q32 14 38 8 M48 22 Q44 14 50 8 M60 22 Q56 14 62 8" stroke="${C.deco}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M20 32 H76 L68 74 Q48 86 28 74 Z" fill="${C.acc}" stroke="${C.ink}" stroke-width="3" stroke-linejoin="round"/><path d="M20 32 H76" stroke="${C.ink}" stroke-width="3" stroke-linecap="round"/></svg>`;
 const award = (icon, t, winner, detail) => `
@@ -433,7 +442,7 @@ function awards(n, total, s) {
     <div class="s-body" style="gap: 28px">
       <h2 class="h">This morning’s awards</h2>
       <div style="flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; min-height: 0">
-        ${enough(cw.n) ? award(catIcon, "Coworker of the month", cwWinner, cwDetail) : award(catIcon, "Coworker of the month", "…", wait)}
+        ${enough(cw.n) ? award(coworkerArt(tied.length ? tied : [top[0]]), "Coworker of the month", cwWinner, cwDetail) : award(coworkerArt([]), "Coworker of the month", "…", wait)}
         ${enough(st.n) ? award(eyeIcon, `Closest to ${st.goal} seconds`, `${st.best.toFixed(1)} s`, `${st.off ? `Only ${st.off.toFixed(1)} s off.` : "Spot on."} Unmute if it was you.`) : award(eyeIcon, `Closest to ${st.goal} seconds`, "…", wait)}
         ${enough(fu.n) ? award(cupIcon, "Most caffeinated", `${fu.maxCoffee} ${fu.maxCoffee === 1 ? "cup" : "cups"}`, "In one day. Please drink some water.") : award(cupIcon, "Most caffeinated", "…", wait)}
       </div>

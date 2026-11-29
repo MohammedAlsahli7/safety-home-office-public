@@ -18,7 +18,7 @@ export const config = Object.freeze({
 
 /* The published build (scripts/publish.sh stamps the commit here), so the notes window can tell when
    it and the presenter page were loaded from different versions */
-export const BUILD = "74d7114";
+export const BUILD = "11e3b5e";
 
 export const isSessionCode = code => /^[a-z0-9]{4,32}$/.test(code || "");
 export const topicFor = session => config.topicPrefix + session;

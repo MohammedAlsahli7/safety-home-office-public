@@ -123,21 +123,21 @@ Here’s the habit: **mute the news alerts, and check the news at a few times yo
 
 Why? Every alert puts you back on edge. People who constantly check their email, texts and social media report more stress: 5.3 out of 10, against 4.4 for people who check less.
 
-This morning, {c1} of us have refreshed the news more times today than we’ve stood up, and {news} get every single news alert. When things are tense in the region, we want to know our families are safe. That’s normal, and it’s why the alerts are worth muting.
+{c1} of us said we’ve refreshed the news more times today than we’ve stood up, and {news} get every single news alert. When things are tense in the region, we want to know our families are safe. That’s normal, and it’s why the alerts are worth muting.
 
 (If the numbers come out low: “Then most of us already do this. Keep it that way.”)`,
   hours: `Second, our hours. Confession two is on your phone.
 
 The habit: **close the laptop after work, and put it somewhere you can’t see it.** At home, the office has no door, so the workday leaks at both ends. The work will still be there at 7:00.
 
-This morning, {c2} of us said the laptop has slept in our bed, {pillow} check email from the pillow before 7:00, and at 5:00, {open} laptops were still open.
+Today, {c2} of us said the laptop has slept in our bed, {pillow} check email from the pillow before 7:00, and at 5:00, {open} laptops were still open.
 
 (If the numbers come out low: “Most of us already switch off. Good. Keep it that way.”)`,
   body: `Third, the body. Last confession is on your phone.
 
 Neck first: **raise the screen to eye level.** Two books under the laptop will do. Upright, your head weighs about 5 kg. Tilt it 60 degrees, like looking down at a laptop, and your neck carries about 27 kg. That’s heavier than a checked-in suitcase.
 
-This morning, {c3} of us have worked a whole day from bed, and {pose} was our most common pose, at {poseCount}.
+Today, {c3} of us said we’ve worked a whole day from bed, and {pose} was our most common pose, at {poseCount}.
 
 Eyes: **lamp on, and every 20 minutes, look about 6 meters away for 20 seconds.** We normally blink 15 to 20 times a minute, and far fewer at a screen. Let’s do one together. Look at the farthest thing you can see.
 
@@ -148,7 +148,7 @@ That’s the 20-20-20 rule. And {dark} of us work in the dark, so the lamp matte
 Fuel: **one glass of water with every coffee.** Yesterday we drank {coffee} coffees and {water} glasses of water.
 
 (If water comes out ahead: “Water is winning. Good. Keep pairing them.”)`,
-  move: `One more for the body: your legs. At the office, the car park and the walk between meeting rooms did this for us. At home it’s the kitchen and back, and this morning we said that costs us about {stepsDrop} steps a day.
+  move: `One more for the body: your legs. At the office, the car park and the walk between meeting rooms did this for us. At home it’s the kitchen and back, and today we said that costs us about {stepsDrop} steps a day.
 
 The good news: you don’t need 10,000. Around 7,000 a day already gets most of the benefit. So stand up when a call ends, and take the calls you only need to listen to on your feet.
 
@@ -163,7 +163,7 @@ Tap the one you’ll start with.
 Whichever one you tapped, start it today. The first one takes ten seconds: two books under the laptop, right after this call.`,
   close: `Last thing. If the weeks feel heavy, say so. Unmute, message a colleague, or talk to your manager. You don’t need a reason.
 
-This morning we gave working from home {verdict} out of 10, and {low} of us said 5 or below.
+Today we gave working from home {verdict} out of 10, and {low} of us said 5 or below.
 
 (If nobody said 5 or below: “Good to hear. The offer stands anyway.”)
 

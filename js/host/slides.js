@@ -228,7 +228,7 @@ function title(n, total, s) {
         ${["Attention", "Hours", "Body"].map((x, i) => `<span style="display: flex; align-items: center; gap: 10px; padding: 10px 18px 10px 10px; border-radius: 999px; border: 1.5px solid ${C.line}; background: ${C.panel}; font-size: 20px; font-weight: 600"><span style="display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: ${C.acc}; color: #fff; font-family: var(--mono); font-size: 14px; font-weight: 500">${i + 1}</span>${x}</span>`).join("")}
       </div>
       <div style="max-width: 640px; display: flex; flex-direction: column; gap: 12px">
-        ${callout(s.done, "of us played this morning. Only team totals appear here.")}
+        ${callout(s.done, "of us played today. Only team totals appear here.")}
         <span style="font-size: var(--t-body); color: ${C.sub}">Keep the page open on your phone. Three quick confessions are coming.</span>
       </div>
     </div>

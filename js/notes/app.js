@@ -106,12 +106,12 @@ function frame() {
       <p class="t-line">Join link <code id="t-join"></code></p>
       <div class="row">
         <button type="button" data-tool="copy">Copy join link</button>
-        <button type="button" data-tool="talk">Skip to the talk (KPI slides)</button>
+        <button type="button" data-tool="talk">Skip to the talk${loadKpis().parts.kpis ? " (KPI slides)" : ""}</button>
         <button type="button" data-tool="motion" id="t-motion"></button>
       </div>
       <div class="row">
         <button type="button" data-tool="reset" class="strong">Reset for the meeting</button>
-        <span class="t-fine">No demo players, no answers, a new QR code, and it opens on the agenda.</span>
+        <span class="t-fine">No demo players, no answers, a new QR code, and it opens on ${loadKpis().parts.agenda ? "the agenda" : "the QR code screen"}.</span>
       </div>
       <div class="row">
         <button type="button" data-tool="new" id="t-new"></button>
@@ -329,7 +329,7 @@ root.addEventListener("click", async e => {
     } else if (a === "new") {
       if (confirm(st.tools.demo ? "Start a new demo? Phones on the old QR code will be told to scan the new one." : "Start a new session? Phones on the old QR code will be told to scan the new one.")) tool("new");
     } else if (a === "reset") {
-      if (confirm("Reset for the meeting? Simulated players and all answers are cleared, a new QR code is made, and the presenter opens on the agenda. Phones on the old code are told to scan the new one.")) tool("reset");
+      if (confirm(`Reset for the meeting? Simulated players and all answers are cleared, a new QR code is made, and the presenter opens on ${loadKpis().parts.agenda ? "the agenda" : "the QR code screen"}. Phones on the old code are told to scan the new one.`)) tool("reset");
     } else if (a === "export") {
       exportCopy();
       document.getElementById("t-io").textContent = "Exported. Keep the file private.";

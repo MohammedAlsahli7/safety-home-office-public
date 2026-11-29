@@ -221,7 +221,8 @@ ${why}
       board.url && `The QR code on screen opens ${board.where || "our team board"}.${board.question ? ` Its question is “${board.question}”` : ""} Share yours there, and anything else about working from home that helps.`,
       support.phone && `And if you’d rather talk to someone outside the team${support.name ? `, there’s the ${support.name}` : ""}. ${support.text || "To speak with a counselor, call"} ${support.phone}${support.note ? `, ${support.note}` : ""}.`
     ].filter(Boolean).join("\n\n");
-    return extra ? DEFAULTS.close.replace("Your report stays on your phone.", `${extra}\n\nYour report stays on your phone.`) : DEFAULTS.close;
+    const text = extra ? DEFAULTS.close.replace("Your report stays on your phone.", `${extra}\n\nYour report stays on your phone.`) : DEFAULTS.close;
+    return k.parts.next ? text : text.replace("(Then press → for the next presenter’s title slide.)", "(That’s the end of your part. Hand back to the host.)");
   }
   if (id === "next") {
     const x = k.next;

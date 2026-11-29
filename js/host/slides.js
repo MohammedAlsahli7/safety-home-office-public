@@ -623,9 +623,9 @@ function sources(n, total) {
 
 export const SLIDES = [
   { id: "moment", render: moment },
-  { id: "courses", render: kpiCourses },
-  { id: "phishing", render: kpiPhishing },
-  { id: "incidents", render: kpiIncidents },
+  { id: "courses", render: kpiCourses, part: "kpis" },
+  { id: "phishing", render: kpiPhishing, part: "kpis" },
+  { id: "incidents", render: kpiIncidents, part: "kpis" },
   { id: "title", render: title },
   { id: "attention", render: attention, stage: "c1" },
   { id: "hours", render: hours, stage: "c2" },
@@ -634,8 +634,8 @@ export const SLIDES = [
   { id: "awards", render: awards },
   { id: "habits", render: habits, stage: "vote" },
   { id: "close", render: close },
-  { id: "next", render: nextUp },
-  { id: "discuss", render: discuss },
-  { id: "closing", render: closing },
+  { id: "next", render: nextUp, part: "next" },
+  { id: "discuss", render: discuss, part: "discuss" },
+  { id: "closing", render: closing, part: "closing" },
   { id: "sources", render: sources }
 ];

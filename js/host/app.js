@@ -31,14 +31,25 @@ stageEl.innerHTML = `<div id="screen"></div><div id="controls"></div>`;
 const screenEl = document.getElementById("screen");
 const controlsEl = document.getElementById("controls");
 
+/* The parts of the meeting this presenter runs, read once: changing them in the private data reloads the page */
+const PARTS_ON = loadKpis().parts;
+const DECK = SLIDES.filter(s => !s.part || PARTS_ON[s.part]);
 const SCREENS = [
-  { id: "agenda", stage: "lobby" },   /* the opening, before anyone scans; phones that already joined wait in the lobby */
+  ...(PARTS_ON.agenda ? [{ id: "agenda", stage: "lobby" }] : []),   /* the opening, before anyone scans; phones that already joined wait in the lobby */
   { id: "join", stage: "lobby" },
   ...CARDS.map((c, i) => ({ id: "q" + (i + 1), card: i, stage: "q" + (i + 1) })),
   { id: "wrap", stage: "end" },
-  ...SLIDES.map(s => ({ id: s.id, slide: s, stage: s.stage || "talk" }))
+  ...DECK.map(s => ({ id: s.id, slide: s, stage: s.stage || "talk" }))
 ];
 const FIRST_SLIDE = SCREENS.findIndex(s => s.slide);
+/* Where a saved position lands: the same screen, or, if its part was switched off, the next screen that's still on */
+const ORDER = ["agenda", "join", ...CARDS.map((_, i) => "q" + (i + 1)), "wrap", ...SLIDES.map(s => s.id)];
+function screenFor(id) {
+  const i = SCREENS.findIndex(s => s.id === id);
+  if (i >= 0) return i;
+  const at = ORDER.indexOf(id), j = SCREENS.findIndex(s => ORDER.indexOf(s.id) >= at);
+  return at < 0 || j < 0 ? 0 : j;
+}
 
 /* ---------- Session and presenter key ---------- */
 let session = null, hostKey = null, sign = null, verifyOwn = null;
@@ -235,7 +246,8 @@ function boot() {
   introOn = false;
   frameKey = null;
   whole = { id: null, html: null };
-  screen = Math.max(0, SCREENS.findIndex(s => s.id === store.get("host.at." + session)));
+  screen = screenFor(store.get("host.at." + session));
+  store.set("host.at." + session, SCREENS[screen].id);
   loadMe();
   if (relay) relay.close();
   if (demo) demo.stop();
@@ -378,7 +390,7 @@ function render() {
   } else if (sc.id === "wrap") {
     setWhole("wrap", wrapScreen({ reports: stats.done, feed, status }));
   } else {
-    setWhole(sc.id, sc.slide.render(SLIDES.indexOf(sc.slide) + 1, SLIDES.length, stats));
+    setWhole(sc.id, sc.slide.render(DECK.indexOf(sc.slide) + 1, DECK.length, stats));
   }
   live("status", statusChip(status));
   if (autoReveal) animate("reveal");
@@ -613,9 +625,9 @@ function renderTools() {
     <span>Join link</span><code>${esc(joinUrl())}</code>
     <button type="button" data-a="copy">Copy join link</button>
     <button type="button" data-a="notes">Open speaker notes (N): a separate window only you see</button>
-    <button type="button" data-a="talk">Skip to the talk (KPI slides)</button>
+    <button type="button" data-a="talk">Skip to the talk${PARTS_ON.kpis ? " (KPI slides)" : ""}</button>
     <button type="button" data-a="motion">Animations: ${motionOn() ? "on" : "off"}</button>
-    <button type="button" data-a="reset" class="strong">Reset for the meeting: no demo players, no answers, new QR code, opens on the agenda</button>
+    <button type="button" data-a="reset" class="strong">Reset for the meeting: no demo players, no answers, new QR code, opens on ${PARTS_ON.agenda ? "the agenda" : "the QR code screen"}</button>
     <button type="button" data-a="new">${config.demo ? "Start a new demo (new QR code)" : "Start a new session (clears rehearsal answers)"}</button>
     <button type="button" data-a="demo">${config.demo ? "Leave demo mode" : "Demo: add 14 simulated players (real phones can join too)"}</button>
     <form id="kpiform" style="display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid #DDD3C2">
@@ -656,7 +668,7 @@ function privateLink() {
 
 /* The tools' actions, shared by this panel and the speaker notes window (which asks first where a
    question is needed, so these don't) */
-const RESET_ASK = "Reset for the meeting? Simulated players and all answers are cleared, a new QR code is made, and the presenter opens on the agenda. Phones on the old code are told to scan the new one.";
+const RESET_ASK = `Reset for the meeting? Simulated players and all answers are cleared, a new QR code is made, and the presenter opens on ${PARTS_ON.agenda ? "the agenda" : "the QR code screen"}. Phones on the old code are told to scan the new one.`;
 const TOOLS = ["talk", "motion", "new", "reset", "demo", "kpis"];
 /* A new session: a new key and QR code, no answers, back on the agenda. Phones on the old code are
    told to scan the new one. */
@@ -707,6 +719,7 @@ async function runTool(a) {
     location.href = u.toString().replace("demo=", "demo");
     return;
   } else if (a === "kpis") {   /* the slide data was saved in this browser: redraw what uses it */
+    if (JSON.stringify(loadKpis().parts) !== JSON.stringify(PARTS_ON)) { location.reload(); return; }   /* parts added or removed: rebuild the screens */
     frameKey = null; whole = { id: null, html: null };
     render();
   }

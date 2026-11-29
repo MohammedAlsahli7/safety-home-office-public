@@ -7,6 +7,8 @@
    JSON shape (every part optional; everything below is made up):
    {
      "updated": "2026-01-31",                               // shown in the presenter tools, to check the saved copy is the latest
+     "parts": { "agenda": false, "kpis": false, "next": false, "discuss": false, "closing": false },
+                                                             // optional: switch off the parts someone else runs as MC (all on if left out)
      "agenda": [{ "title": "…", "detail": "…", "time": "3 min" }],   // optional: replaces the default agenda (up to 8 rows)
      "reminder": { "title": "…", "when": "…", "items": ["…"] },        // optional: the closing screen's reminder (up to 6 points)
      "next": { "title": "…", "name": "…", "role": "…" },              // optional: the next presenter's title slide, after the close
@@ -54,6 +56,11 @@ const pct = v => (Number.isFinite(Number(v)) && v !== "" && v !== null ? Math.ma
 const rows = (list, max = 10) => (Array.isArray(list) ? list : []).filter(x => Array.isArray(x) && text(x[0])).slice(0, max);
 
 /* Accepts anything; returns a clean KPI object (unknown or bad fields dropped). */
+/* Parts of the meeting that belong to whoever runs it (the MC). When someone else is the MC, the private data
+   switches them off ("parts": {"agenda": false, ...}) and they drop out of the presenter's screens.
+   A missing switch means on, so older data files keep the full meeting. */
+export const PARTS = ["agenda", "kpis", "next", "discuss", "closing"];
+
 export function cleanKpis(raw) {
   const r = raw && typeof raw === "object" ? raw : {};
   const ph = r.phishing && typeof r.phishing === "object" ? r.phishing : {};
@@ -63,6 +70,7 @@ export function cleanKpis(raw) {
   const support = close.support && typeof close.support === "object" ? close.support : {};
   return {
     updated: text(r.updated, 20),
+    parts: (p => Object.fromEntries(PARTS.map(x => [x, p[x] !== false])))(r.parts && typeof r.parts === "object" ? r.parts : {}),
     agenda: (Array.isArray(r.agenda) ? r.agenda : []).filter(a => a && typeof a === "object" && text(a.title)).slice(0, 8)
       .map(a => ({ title: text(a.title, 60), detail: text(a.detail, 90), time: text(a.time, 16) })),
     next: (x => ({ title: text(x.title, 80), name: text(x.name, 60), role: text(x.role, 60) }))(r.next && typeof r.next === "object" ? r.next : {}),

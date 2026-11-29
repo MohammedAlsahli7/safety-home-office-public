@@ -73,5 +73,16 @@ textarea { width: 100%; min-height: 46vh; padding: 14px 16px; border-radius: 14p
 .link-warn { margin: 0; padding: 10px 14px; border-radius: 12px; background: #FDECEA; border: 1px solid #F2B8B5; color: #8C1D18; font-size: 14px; line-height: 1.4; font-weight: 600; }
 .wait-box { margin-top: 30vh; text-align: center; color: var(--sub); font-size: 17px; line-height: 1.5; }
 .wait-box b { color: var(--ink); font-size: 22px; }
+/* Pairing a phone (laptop only) */
+.pair { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.pair .qr { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.pair .qr svg { width: 220px; height: 220px; border-radius: 8px; border: 1px solid var(--line); }
+/* The phone remote: Back and Next stay at the bottom, within thumb reach */
+body.remote .notes { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+body.remote .drive { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 760px; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+body.remote .drive button { min-height: 64px; font-size: 20px; }
+body.remote .drive #intro { min-height: 46px; font-size: 16px; }
+.drive button.sent { animation: sent 0.5s ease-out; }
+@keyframes sent { from { box-shadow: 0 0 0 4px rgba(196, 116, 10, 0.55); } to { box-shadow: 0 0 0 14px rgba(196, 116, 10, 0); } }
 @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

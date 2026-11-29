@@ -13,6 +13,7 @@
 import { config, isSessionCode, BUILD } from "../config.js";
 import { store, randomCode } from "../store.js";
 import { createRelay } from "../relay.js";
+import { newRemoteKey, signRemote, verifyRemote, pairingUrl, REMOTE_ACTIONS } from "../remote.js";
 import { teamStats, applyMessage } from "../aggregate.js";
 import { CARDS, POSES, poseIndex, lightName, fmtSteps } from "../content.js";
 import { SLIDES } from "./slides.js";
@@ -150,17 +151,69 @@ function openNotes() {
   notesWin = window.open("notes.html#tab=" + TAB, "hoc-notes", "width=560,height=820");
   if (notesWin) notesWin.focus();
 }
-function postNotes() {
-  if (!notesChannel || !relay) return;
+/* Where the presenter is, as the notes window and the phone remote show it (screen ids and labels only) */
+function position() {
   const sc = SCREENS[screen], nx = SCREENS[screen + 1];
   const nextBtn = controlsEl.querySelector('[data-go="next"]');
-  notesChannel.postMessage({
-    type: "state", tab: TAB, build: BUILD, index: screen, total: SCREENS.length, id: introOn ? "intro" : sc.id, nextId: introOn ? "join" : nx ? nx.id : null,
+  return {
+    id: introOn ? "intro" : sc.id, nextId: introOn ? "join" : nx ? nx.id : null, index: screen, total: SCREENS.length,
     shown: sc.card !== undefined && revealed.has(sc.card),
-    nextLabel: sc.slide ? (nx ? "Next slide →" : "Last slide") : nextBtn ? nextBtn.textContent.trim() : "Next →", firstSlide: FIRST_SLIDE,
+    nextLabel: sc.slide ? (nx ? "Next slide →" : "Last slide") : nextBtn ? nextBtn.textContent.trim() : "Next →", firstSlide: FIRST_SLIDE
+  };
+}
+function postNotes() {
+  queuePos();
+  if (!notesChannel || !relay) return;
+  notesChannel.postMessage({
+    type: "state", tab: TAB, build: BUILD, ...position(),
     screenStartedAt: cardStarted, gameStartedAt, talkStartedAt, stats: lastStats,
-    tools: { session, status, demo: !!config.demo, join: joinUrl(), motion: motionOn() }
+    tools: { session, status, demo: !!config.demo, join: joinUrl(), motion: motionOn(), paired: !!remoteKey }
   });
+}
+
+/* ---------- Phone remote (see js/remote.js) ----------
+   Paired from the notes window only (the pairing code is never on the shared screen). While paired, a
+   signed position goes out when the screen, the answers step or the Next label changes; signed Back,
+   Next and introduction presses from the phone are obeyed once each. Unpaired, nothing extra is sent. */
+let remoteKey = null, posSig = "", posTimer = null, posForce = false, bootAt = 0, cmdChain = Promise.resolve();
+function queuePos(force = false) {
+  if (!remoteKey || !relay || passive) return;
+  posForce = posForce || force;
+  clearTimeout(posTimer);
+  posTimer = setTimeout(() => { const f = posForce; posForce = false; sendPos(f); }, 250);   /* a quick run of presses sends only where it lands */
+}
+async function sendPos(force) {
+  const key = remoteKey;
+  if (!key || !relay || passive) return;
+  const p = position(), sig = JSON.stringify(p);
+  if (!force && sig === posSig) return;
+  posSig = sig;
+  const now = Date.now(), ago = t => (t ? Math.max(0, now - t) : null);
+  const b = { ...p, el: { screen: ago(cardStarted), game: ago(gameStartedAt), talk: ago(talkStartedAt) }, at: now };
+  relay.send({ t: "pos", p: "host", b, mac: await signRemote(key, "pos", session, b) });
+}
+function onCmd(m, meta) {
+  const key = remoteKey;
+  if (!key || passive || !m.b || !REMOTE_ACTIONS.includes(m.b.a) || !Number.isSafeInteger(m.b.n)) return;
+  /* The relay replays the whole session on load: a press from before this page loaded is never obeyed */
+  if (!meta || !Number.isFinite(meta.time) || meta.time * 1000 < bootAt - 15000) return;
+  cmdChain = cmdChain.then(async () => {
+    if (!(await verifyRemote(key, "cmd", session, m.b, m.mac))) return;
+    if (m.b.n <= store.get("host.remote.n." + session, 0)) return;   /* each press once */
+    store.set("host.remote.n." + session, m.b.n);
+    if (remoteKey !== key || passive || !relay) return;
+    if (m.b.a === "next") advance(); else if (m.b.a === "back") back(); else toggleIntro();
+  }).catch(() => {});
+}
+function pair() {
+  if (!remoteKey) { remoteKey = newRemoteKey(); store.set("host.remote." + session, remoteKey); posSig = ""; }
+  queuePos(true);
+  return pairingUrl(location.href, session, remoteKey, config.customRelay);
+}
+function unpair() {
+  remoteKey = null;
+  store.set("host.remote." + session, null);
+  postNotes();
 }
 if (notesChannel) notesChannel.onmessage = async e => {
   const d = e.data || {};
@@ -173,6 +226,8 @@ if (notesChannel) notesChannel.onmessage = async e => {
   if (d.type === "intro") toggleIntro();
   else if (d.type === "go") { if (d.dir > 0) advance(); else back(); }
   else if (d.type === "tool" && d.a === "kpilink") notesChannel.postMessage({ type: "kpilink", tab: TAB, url: privateLink() });
+  else if (d.type === "tool" && d.a === "pair") { notesChannel.postMessage({ type: "pairlink", tab: TAB, url: pair() }); postNotes(); }
+  else if (d.type === "tool" && d.a === "unpair") unpair();
   else if (d.type === "tool" && TOOLS.includes(d.a)) await runTool(d.a);
 };
 
@@ -246,6 +301,9 @@ function boot() {
   introOn = false;
   frameKey = null;
   whole = { id: null, html: null };
+  remoteKey = store.get("host.remote." + session, null);
+  posSig = "";
+  bootAt = Date.now();
   screen = screenFor(store.get("host.at." + session));
   store.set("host.at." + session, SCREENS[screen].id);
   loadMe();
@@ -268,7 +326,9 @@ function boot() {
   show();
 }
 
-function onMessage(m) {
+function onMessage(m, meta) {
+  if (m && m.t === "cmd") { onCmd(m, meta); return; }
+  if (m && m.t === "pos") return;
   if (m && m.t === "stage") {
     /* Our own earlier stages (after a reload or on a second device) keep the clock moving forward */
     if (verifyOwn && Number.isFinite(m.at) && m.at > lastAt) verifyOwn(stageText(session, m.s, m.at), m.sig).then(ok => { if (ok) lastAt = Math.max(lastAt, m.at); });

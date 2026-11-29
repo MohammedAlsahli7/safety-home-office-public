@@ -8,6 +8,10 @@ import { BUILD } from "../config.js";
 import { loadKpis, rawKpis, saveKpis } from "../kpis.js";
 import { CARDS } from "../content.js";
 import { TITLES, TARGETS, DEFAULTS, kpiDefault, tokens, TOKEN_HELP } from "../notes-data.js";
+import { createRelay } from "../relay.js";
+import { applyMessage, teamStats } from "../aggregate.js";
+import { signRemote, verifyRemote, readPairing, isRemoteKey } from "../remote.js";
+import { qrSVG } from "../host/parts.js";
 
 const root = document.getElementById("notes");
 const channel = (() => { try { return new BroadcastChannel("hoc-notes"); } catch (_) { return null; } })();
@@ -100,7 +104,19 @@ function frame() {
     </div>
     <section class="help" id="help" hidden></section>
     <footer class="up-next"><span>Next</span><b id="next-title"></b><div id="next-first"></div></footer>
-    <details class="tools" id="tools"${store.get("notes.tools", false) ? " open" : ""}>
+${REMOTE ? `    <details class="tools" id="tools"${store.get("notes.tools", false) ? " open" : ""}>
+      <summary>Phone remote</summary>
+      <p class="t-line">Session <code id="t-session"></code> · relay <b id="t-status"></b></p>
+      <span class="t-fine">Back and Next here move the presentation on your laptop. Your script and slide data stay on this phone: import your file once to see your own script.</span>
+      <div class="io">
+        <div class="row">
+          <button type="button" data-tool="import">Import a file…</button>
+          <input type="file" id="t-file" accept=".json,application/json" hidden>
+          <button type="button" data-tool="unpairme">Unpair this phone</button>
+        </div>
+        <span id="t-io" class="t-saved" role="status"></span>
+      </div>
+    </details>` : `    <details class="tools" id="tools"${store.get("notes.tools", false) ? " open" : ""}>
       <summary>Presenter tools <span>(P)</span></summary>
       <p class="t-line">Session <code id="t-session"></code> · relay <b id="t-status"></b><span id="t-demo"></span></p>
       <p class="t-line">Join link <code id="t-join"></code></p>
@@ -137,8 +153,17 @@ function frame() {
         </div>
         <span id="t-io" class="t-saved" role="status"></span>
       </div>
+      <div class="pair">
+        <b>Phone remote: your script and Back / Next on your phone</b>
+        <span class="t-fine">Scan the code with your own phone. Your phone then follows the presentation and can move it. Import your file on the phone too, so it shows your own script. Only scan it from this window, and never share this window. A new session (or Reset for the meeting) needs pairing again.</span>
+        <div class="row">
+          <button type="button" data-tool="pair" id="t-pair">Pair my phone</button>
+          <button type="button" data-tool="unpair" id="t-unpair" hidden>Forget the paired phone</button>
+        </div>
+        <div class="qr" id="t-pairqr" hidden></div>
+      </div>
       <p class="t-fine">Keys here: → and ← move the presenter, I shows your introduction on the QR code screen, P opens or closes these tools.</p>
-    </details>`;
+    </details>`}`;
   fillKpiBox();
 }
 
@@ -150,7 +175,66 @@ function frame() {
 const tabFromHash = () => (location.hash.match(/(?:^#|&)tab=([a-z0-9]+)/) || [])[1] || null;
 let follow = tabFromHash(), lastHeard = 0, build = BUILD, standingBy = false;
 const others = new Map();   /* other presenter tabs heard lately: id → when */
-const send = msg => channel && follow && channel.postMessage({ ...msg, to: follow });
+
+/* ---------- Phone remote (js/remote.js) ----------
+   Opened from the pairing code (notes.html#remote=<session>&k=<secret>): the pairing is kept on this
+   phone and the secret is taken out of the address bar. The phone follows the signed positions from the
+   laptop, works out the team's numbers itself from the anonymous answers on the relay, and sends signed
+   Back, Next and introduction presses. Its script and slide data are its own (Import a file…). */
+const pairing = (() => {
+  if (tabFromHash()) return null;
+  const p = readPairing(location.hash);
+  if (p) { store.set("notes.remote", p); history.replaceState(null, "", location.pathname + location.search); return p; }
+  const saved = store.get("notes.remote", null);
+  return saved && isRemoteKey(saved.key) && typeof saved.session === "string" ? saved : null;
+})();
+const REMOTE = !!pairing;
+let remoteRelay = null, rState = { players: {}, taps: {}, votes: {} }, rStatus = "connecting", posAt = 0, lastN = 0, statsTimer = null;
+let posChain = Promise.resolve(), cmdChain = Promise.resolve();
+const okId = v => typeof v === "string" && /^[a-z0-9]{1,24}$/.test(v);
+const num = (v, d = 0) => (Number.isFinite(v) ? v : d);
+function onRemote(m, meta) {
+  if (!m || typeof m !== "object") return;
+  if (m.t === "pos") {
+    posChain = posChain.then(async () => {
+      const b = m.b;
+      if (!b || !Number.isFinite(b.at) || b.at <= posAt || !okId(b.id) || !(b.nextId === null || okId(b.nextId))) return;
+      if (!(await verifyRemote(pairing.key, "pos", pairing.session, b, m.mac)) || b.at <= posAt) return;
+      posAt = b.at;
+      /* Timers: the laptop says how long ago each started; the relay says when it sent that */
+      const sent = Number.isFinite(meta && meta.time) ? meta.time * 1000 : Date.now(), el = b.el || {};
+      const since = v => (Number.isFinite(v) ? sent - v : 0);
+      accept({
+        tab: "phone", build: BUILD, id: b.id, nextId: b.nextId, index: num(b.index), total: num(b.total, 1), shown: !!b.shown,
+        nextLabel: typeof b.nextLabel === "string" ? b.nextLabel.slice(0, 40) : "Next →", firstSlide: num(b.firstSlide),
+        screenStartedAt: since(el.screen) || Date.now(), gameStartedAt: since(el.game), talkStartedAt: since(el.talk),
+        stats: teamStats(rState), tools: { session: pairing.session, status: rStatus }
+      });
+    }).catch(() => {});
+    return;
+  }
+  if (!applyMessage(rState, m)) return;
+  clearTimeout(statsTimer);
+  statsTimer = setTimeout(() => { if (st) { st.stats = teamStats(rState); if (!editing) paint(); } }, 400);
+}
+function remoteCmd(a) {
+  if (!remoteRelay) return;
+  cmdChain = cmdChain.then(async () => {
+    lastN = Math.max(Date.now(), lastN + 1);
+    const b = { a, n: lastN };
+    remoteRelay.send({ t: "cmd", p: "remote", b, mac: await signRemote(pairing.key, "cmd", pairing.session, b) });
+    const btn = a === "intro" ? document.getElementById("intro") : document.querySelector(`[data-go="${a === "next" ? 1 : -1}"]`);
+    if (btn) { btn.classList.remove("sent"); void btn.offsetWidth; btn.classList.add("sent"); }
+  }).catch(() => {});
+}
+const send = msg => {
+  if (REMOTE) {
+    if (msg.type === "go") remoteCmd(msg.dir > 0 ? "next" : "back");
+    else if (msg.type === "intro") remoteCmd("intro");
+    return;   /* the laptop's tools stay on the laptop */
+  }
+  if (channel && follow) channel.postMessage({ ...msg, to: follow });
+};
 function followTab(t) {
   follow = t;
   history.replaceState(null, "", "#tab=" + t);
@@ -164,6 +248,7 @@ addEventListener("hashchange", () => {
 });
 /* What's wrong with the link, if anything: shown under the header */
 function linkWarning() {
+  if (REMOTE) return rStatus === "live" ? "" : "Not connected. Check this phone’s mobile data: the game doesn’t open on the office Wi-Fi.";
   const now = Date.now();
   [...others].forEach(([t, at]) => { if (now - at > 10000) others.delete(t); });
   if (standingBy) return "The presenter tab this window follows is standing by: another tab took over the presentation. Press N in the tab you’re sharing to open its notes, and close this window.";
@@ -199,21 +284,32 @@ function fillKpiBox() {
 function paintTools() {
   const t = st && st.tools;
   if (!t || !document.getElementById("tools")) return;
-  document.getElementById("t-session").textContent = t.session;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set("t-session", t.session);
   const s = document.getElementById("t-status");
   s.textContent = t.status;
   s.className = t.status === "live" ? "ok" : "warn";
-  document.getElementById("t-demo").textContent = t.demo ? " · demo" : "";
-  document.getElementById("t-join").textContent = t.join;
-  document.getElementById("t-motion").textContent = `Animations: ${t.motion ? "on" : "off"}`;
-  document.getElementById("t-new").textContent = t.demo ? "Start a new demo (new QR code)" : "Start a new session (clears rehearsal answers)";
-  document.getElementById("t-demotoggle").textContent = t.demo ? "Leave demo mode" : "Demo: add 14 simulated players (real phones can join too)";
+  set("t-demo", t.demo ? " · demo" : "");
+  set("t-join", t.join || "");
+  set("t-motion", `Animations: ${t.motion ? "on" : "off"}`);
+  set("t-new", t.demo ? "Start a new demo (new QR code)" : "Start a new session (clears rehearsal answers)");
+  set("t-demotoggle", t.demo ? "Leave demo mode" : "Demo: add 14 simulated players (real phones can join too)");
+  const un = document.getElementById("t-unpair");
+  if (un) un.hidden = !t.paired;
+  const pb = document.getElementById("t-pair"), qr = document.getElementById("t-pairqr");
+  if (pb && qr && qr.hidden) pb.textContent = t.paired ? "Show the pairing code again" : "Pair my phone";
+  if (qr && !t.paired && !qr.hidden) { qr.hidden = true; qr.innerHTML = ""; }
   const r = document.getElementById("relay");
   r.textContent = t.status === "live" ? "● Live" : `● ${t.status}`;
   r.classList.toggle("warn", t.status !== "live");
 }
 
 function waiting() {
+  if (REMOTE) {
+    const none = !Object.keys(edits()).length && !Object.keys(rawKpis()).length;
+    root.innerHTML = `<div class="wait-box"><b>Paired with your laptop</b><p>Session <code>${esc(pairing.session)}</code>. Waiting for the presenter page: open it on your laptop, and this phone follows it by itself.</p>${none ? `<p class="t-fine">No script on this phone yet: once it connects, open Phone remote at the bottom and use Import a file…</p>` : ""}<p class="t-fine" id="w-status"></p></div>`;
+    return;
+  }
   root.innerHTML = `<div class="wait-box"><b>Waiting for the presenter page…</b><p>Open host.html in this browser and press N there: this window then follows that tab. It connects by itself.</p></div>`;
 }
 
@@ -335,6 +431,17 @@ root.addEventListener("click", async e => {
       document.getElementById("t-io").textContent = "Exported. Keep the file private.";
     } else if (a === "import") {
       document.getElementById("t-file").click();
+    } else if (a === "pair") {
+      const qr = document.getElementById("t-pairqr");
+      if (qr && !qr.hidden) { qr.hidden = true; qr.innerHTML = ""; delete qr.dataset.url; paintTools(); }
+      else tool("pair");   /* the presenter page makes the secret (or reuses it) and sends the link back */
+    } else if (a === "unpair") {
+      if (confirm("Forget the paired phone? It stops following and can’t move the presentation. You can pair again later (a new code).")) tool("unpair");
+    } else if (a === "unpairme") {
+      if (!confirm("Unpair this phone? It stops following your laptop. Your imported script stays on this phone.")) return;
+      store.set("notes.remote", null);
+      if (remoteRelay) remoteRelay.close();
+      root.innerHTML = `<div class="wait-box"><b>This phone is unpaired</b><p>To pair again, open the notes window on your laptop, then Presenter tools → Pair my phone, and scan the code.</p></div>`;
     } else tool(a);
     return;
   }
@@ -363,7 +470,42 @@ document.addEventListener("keydown", e => {
   if (dir) { e.preventDefault(); send({ type: "go", dir }); }
 });
 
-if (channel) {
+function accept(d) {
+  lastHeard = Date.now();
+  standingBy = false;
+  build = d.build || "dev";
+  const moved = !st || st.id !== d.id;
+  if (moved && editing) stopEdit();
+  st = d;
+  paint();
+  paintLink();
+  if (moved) { const sc = document.getElementById("script"); if (sc) { sc.classList.remove("in"); void sc.offsetWidth; sc.classList.add("in"); } window.scrollTo(0, 0); }
+}
+/* The pairing code, on the laptop only: the link in it carries the secret */
+function showPairing(url) {
+  const qr = document.getElementById("t-pairqr"), pb = document.getElementById("t-pair");
+  if (!qr) return;
+  qr.innerHTML = `${qrSVG(url, 220)}<span class="t-fine">Scan with your phone’s camera, on mobile data. The code stays until you hide it.</span>`;
+  qr.dataset.url = url;
+  qr.hidden = false;
+  if (pb) pb.textContent = "Hide the pairing code";
+}
+
+if (REMOTE) {
+  document.body.classList.add("remote");
+  remoteRelay = createRelay({
+    session: pairing.session,
+    onMessage: onRemote,
+    onStatus: s => {
+      rStatus = s;
+      if (st) { st.tools.status = s; paintTools(); }
+      const w = document.getElementById("w-status");
+      if (w) w.textContent = s === "live" ? "Connected to the relay." : `Relay: ${s}. Check this phone’s mobile data.`;
+      paintLink();
+    }
+  });
+  remoteRelay.connect();
+} else if (channel) {
   channel.onmessage = async e => {
     const d = e.data || {};
     if (d.type === "kpilink" && linkButton && d.tab === follow) {
@@ -372,18 +514,11 @@ if (channel) {
       return;
     }
     if (d.type === "standby" && d.tab === follow) { standingBy = true; paintLink(); return; }
+    if (d.type === "pairlink" && d.tab === follow) { showPairing(d.url); return; }
     if (d.type !== "state") return;
     if (!follow && d.tab) followTab(d.tab);
     if (d.tab !== follow) { others.set(d.tab, Date.now()); paintLink(); return; }
-    lastHeard = Date.now();
-    standingBy = false;
-    build = d.build || "dev";
-    const moved = !st || st.id !== d.id;
-    if (moved && editing) stopEdit();
-    st = d;
-    paint();
-    paintLink();
-    if (moved) { const sc = document.getElementById("script"); if (sc) { sc.classList.remove("in"); void sc.offsetWidth; sc.classList.add("in"); } window.scrollTo(0, 0); }
+    accept(d);
   };
   /* Always ping the followed tab: its answer keeps the link fresh, and silence means it's gone */
   hello();

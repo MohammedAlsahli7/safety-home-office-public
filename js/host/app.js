@@ -14,6 +14,7 @@ import { config, isSessionCode, BUILD } from "../config.js";
 import { store, randomCode } from "../store.js";
 import { createRelay } from "../relay.js";
 import { newRemoteKey, signRemote, verifyRemote, pairingUrl, REMOTE_ACTIONS } from "../remote.js";
+import { keepAwake } from "../wake.js";
 import { teamStats, applyMessage } from "../aggregate.js";
 import { CARDS, POSES, poseIndex, lightName, fmtSteps } from "../content.js";
 import { SLIDES } from "./slides.js";
@@ -297,6 +298,7 @@ function animate(cls) {
 }
 
 function boot() {
+  keepAwake();   /* driven from the phone, the laptop gets no keyboard or mouse for the whole talk */
   state = { players: {}, taps: {}, votes: {} };
   feed = [];
   newest = null;

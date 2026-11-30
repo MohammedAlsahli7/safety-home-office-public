@@ -13,6 +13,7 @@ import { applyMessage, teamStats } from "../aggregate.js";
 import { signRemote, verifyRemote, readPairing, isRemoteKey } from "../remote.js";
 import { canSign, fingerprint, verifier, stageText } from "../sign.js";
 import { qrSVG } from "../host/parts.js";
+import { keepAwake } from "../wake.js";
 
 const root = document.getElementById("notes");
 const channel = (() => { try { return new BroadcastChannel("hoc-notes"); } catch (_) { return null; } })();
@@ -574,6 +575,7 @@ function showPairing(url) {
 
 if (REMOTE) {
   document.body.classList.add("remote");
+  keepAwake();   /* the script stays readable while you talk without touching the phone */
   remoteRelay = createRelay({
     session: pairing.session,
     onMessage: onRemote,

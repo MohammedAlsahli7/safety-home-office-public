@@ -2,7 +2,7 @@
    players: { [pid]: { nick, answers: {...}, done: bool } }
    taps:    { c1: { [pid]: 0|1 }, c2: {...}, c3: {...} }
    votes:   { [pid]: 0|1|2 } */
-import { AREAS, CARDS, VERDICT_NOTES, poseIndex, cardByKey } from "./content.js";
+import { AREAS, CARDS, VERDICT_NOTES, NICKNAMES, poseIndex, cardByKey } from "./content.js";
 import { strain } from "./scoring.js";
 
 const count = (list, pred) => list.reduce((n, x) => n + (pred(x) ? 1 : 0), 0);
@@ -83,6 +83,12 @@ export function teamStats({ players = {}, taps = {}, votes = {} }) {
   };
 }
 
+/* A join's name shows on the shared screen, so only the game's own nicknames are taken: one from the list,
+   or one numbered by a phone when it's taken ("Lag 2"). Anything else, such as words in a join sent by hand
+   to the relay, shows as "Player". */
+const NICKS = new Set(NICKNAMES);
+export const validNick = n => typeof n === "string" && n.length <= 30 && (NICKS.has(n) || (/ \d{1,3}$/.test(n) && NICKS.has(n.replace(/ \d{1,3}$/, ""))));
+
 /* Applies one relay message to the session state. Shared by the presenter and the tests. */
 export function applyMessage(state, m) {
   if (!m || typeof m !== "object" || typeof m.p !== "string" || m.p.length > 40) return false;
@@ -91,7 +97,7 @@ export function applyMessage(state, m) {
   switch (m.t) {
     case "join":
       p = player();
-      if (typeof m.n === "string") p.nick = m.n.slice(0, 24);
+      p.nick = validNick(m.n) ? m.n : "Player";
       if (typeof m.L === "number") p.answers.light = clamp(m.L, 0, 100);
       return true;
     case "ans": {

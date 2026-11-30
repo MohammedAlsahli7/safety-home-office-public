@@ -153,7 +153,7 @@ Fuel: **one glass of water with every coffee.** Yesterday we drank {coffee} coff
 The good news: you don’t need 10,000. Around 7,000 a day already gets most of the benefit. So stand up when a call ends, and take the calls you only need to listen to on your feet.
 
 (If home days are already close to 7,000: “Most of us are nearly there. Keep it up.”)`,
-  awards: `Before we finish, today’s awards. Coworker of the month: {coworker}, with {coworkerVotes} votes. Closest to 20 seconds: {stare}. Unmute if it was you. And most caffeinated: {maxCoffee} in one day. Please drink some water.`,
+  awards: `Before we finish, today’s awards. Coworker of the month: {coworker}, with {coworkerVotes} votes. Closest to 20 seconds: {stare}. Raise your hand or say so in the chat if it was you. And most caffeinated: {maxCoffee} in one day. Please drink some water.`,
   habits: `Three things for this week. Raise your screen to eye level. Mute the news alerts, and check the news when you choose. Stand up when a call ends.
 
 Tap the one you’ll start with.

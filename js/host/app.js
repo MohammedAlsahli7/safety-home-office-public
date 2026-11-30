@@ -175,7 +175,8 @@ function postNotes() {
 /* ---------- Phone remote (see js/remote.js) ----------
    Paired from the notes window only (the pairing code is never on the shared screen). While paired, a
    signed position goes out when the screen, the answers step or the Next label changes; signed Back,
-   Next and introduction presses from the phone are obeyed once each. Unpaired, nothing extra is sent. */
+   Next and introduction presses from the phone are obeyed once each, and a phone that asks where the
+   presentation is (sync) gets a fresh position. Unpaired, nothing extra is sent. */
 let remoteKey = null, posSig = "", posTimer = null, posForce = false, bootAt = 0, cmdChain = Promise.resolve();
 function queuePos(force = false) {
   if (!remoteKey || !relay || passive) return;
@@ -203,7 +204,10 @@ function onCmd(m, meta) {
     if (m.b.n <= store.get("host.remote.n." + session, 0)) return;   /* each press once */
     store.set("host.remote.n." + session, m.b.n);
     if (remoteKey !== key || passive || !relay) return;
-    if (m.b.a === "next") advance(); else if (m.b.a === "back") back(); else toggleIntro();
+    if (m.b.a === "next") advance();
+    else if (m.b.a === "back") back();
+    else if (m.b.a === "intro") toggleIntro();
+    else queuePos(true);   /* sync: the phone asks where the presentation is */
   }).catch(() => {});
 }
 function pair() {

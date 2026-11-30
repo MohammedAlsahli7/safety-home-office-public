@@ -11,6 +11,7 @@ import { TITLES, TARGETS, DEFAULTS, kpiDefault, tokens, TOKEN_HELP } from "../no
 import { createRelay } from "../relay.js";
 import { applyMessage, teamStats } from "../aggregate.js";
 import { signRemote, verifyRemote, readPairing, isRemoteKey } from "../remote.js";
+import { canSign, fingerprint, verifier, stageText } from "../sign.js";
 import { qrSVG } from "../host/parts.js";
 
 const root = document.getElementById("notes");
@@ -192,6 +193,9 @@ const REMOTE = !!pairing;
 let remoteRelay = null, rState = { players: {}, taps: {}, votes: {} }, rStatus = "connecting", posAt = 0, lastN = 0, statsTimer = null;
 let posChain = Promise.resolve(), cmdChain = Promise.resolve();
 let confirmed = null, pendingSince = 0, revertTimer = null, remoteNote = "", noteUntil = 0;
+/* Before the first position: the phone asks the laptop where it is (once per connection, or "Ask again"),
+   says what to check if no answer comes, and stops if the laptop closed this session (a new pairing is needed) */
+let askTimer = null, noAnswer = false, pairingClosed = false;
 /* What a press will do on the laptop, from what the phone already knows (the same rules as the laptop:
    the introduction's Next and Back return to the QR code screen, a card with "Show answers" shows them
    on the same screen, otherwise the next or previous screen). null: nothing to predict (the last slide). */
@@ -217,14 +221,35 @@ function revert() {
 }
 const okId = v => typeof v === "string" && /^[a-z0-9]{1,24}$/.test(v);
 const num = (v, d = 0) => (Number.isFinite(v) ? v : d);
+/* "closed" is sent, signed with the presenter's key, when the laptop starts a new session */
+async function closedByLaptop(m) {
+  if (!canSign()) return true;   /* plain http: local testing only, like the phones */
+  if (typeof m.pk !== "string" || m.pk.length > 200 || !Number.isFinite(m.at)) return false;
+  try {
+    if ((await fingerprint(m.pk)) !== pairing.session) return false;
+    return await (await verifier(m.pk))(stageText(pairing.session, m.s, m.at), m.sig);
+  } catch (_) { return false; }
+}
 function onRemote(m, meta) {
   if (!m || typeof m !== "object") return;
+  if (m.t === "stage" && m.s === "closed") {
+    posChain = posChain.then(async () => {
+      if (pairingClosed || !(await closedByLaptop(m))) return;
+      pairingClosed = true;
+      st = null; pendingSince = 0; confirmed = null;
+      clearTimeout(revertTimer); clearTimeout(askTimer);
+      waiting();
+      paintLink();
+    }).catch(() => {});
+    return;
+  }
   if (m.t === "pos") {
     posChain = posChain.then(async () => {
       const b = m.b;
-      if (!b || !Number.isFinite(b.at) || b.at <= posAt || !okId(b.id) || !(b.nextId === null || okId(b.nextId))) return;
+      if (pairingClosed || !b || !Number.isFinite(b.at) || b.at <= posAt || !okId(b.id) || !(b.nextId === null || okId(b.nextId))) return;
       if (!(await verifyRemote(pairing.key, "pos", pairing.session, b, m.mac)) || b.at <= posAt) return;
       posAt = b.at;
+      clearTimeout(askTimer); noAnswer = false;
       pendingSince = 0; confirmed = null; clearTimeout(revertTimer);   /* the laptop's word is final */
       /* Timers: the laptop says how long ago each started; the relay says when it sent that */
       const sent = Number.isFinite(meta && meta.time) ? meta.time * 1000 : Date.now(), el = b.el || {};
@@ -242,21 +267,34 @@ function onRemote(m, meta) {
   clearTimeout(statsTimer);
   statsTimer = setTimeout(() => { if (st) { st.stats = teamStats(rState); if (!editing) paint(); } }, 400);
 }
+function sendCmd(a) {
+  cmdChain = cmdChain.then(async () => {
+    lastN = Math.max(Date.now(), lastN + 1);
+    const b = { a, n: lastN };
+    remoteRelay.send({ t: "cmd", p: "remote", b, mac: await signRemote(pairing.key, "cmd", pairing.session, b) });
+    const btn = a === "sync" ? null : a === "intro" ? document.getElementById("intro") : document.querySelector(`[data-go="${a === "next" ? 1 : -1}"]`);
+    if (btn) { btn.classList.remove("sent"); void btn.offsetWidth; btn.classList.add("sent"); }
+  }).catch(() => {});
+}
 function remoteCmd(a) {
-  if (!remoteRelay) return;
+  if (!remoteRelay || pairingClosed) return;
   /* Move at once to where the press will land; the laptop's next position confirms it or puts it right */
   if (!pendingSince && st && !st.predicted) {
     const p = predict(a, st);
     if (p) { confirmed = st; accept(p); pendingSince = Date.now(); }
   }
   if (pendingSince) { clearTimeout(revertTimer); revertTimer = setTimeout(revert, 5000); }
-  cmdChain = cmdChain.then(async () => {
-    lastN = Math.max(Date.now(), lastN + 1);
-    const b = { a, n: lastN };
-    remoteRelay.send({ t: "cmd", p: "remote", b, mac: await signRemote(pairing.key, "cmd", pairing.session, b) });
-    const btn = a === "intro" ? document.getElementById("intro") : document.querySelector(`[data-go="${a === "next" ? 1 : -1}"]`);
-    if (btn) { btn.classList.remove("sent"); void btn.offsetWidth; btn.classList.add("sent"); }
-  }).catch(() => {});
+  sendCmd(a);
+}
+/* No position yet: ask the laptop for one. The relay keeps messages for 12 h and the laptop sends a
+   position only when it moves, so a phone opened later may find none. No answer in 6 s: say what to check. */
+function askPosition() {
+  if (!remoteRelay || st || pairingClosed) return;
+  noAnswer = false;
+  waiting();
+  sendCmd("sync");
+  clearTimeout(askTimer);
+  askTimer = setTimeout(() => { if (!st && !pairingClosed) { noAnswer = true; waiting(); } }, 6000);
 }
 const send = msg => {
   if (REMOTE) {
@@ -337,8 +375,18 @@ function paintTools() {
 
 function waiting() {
   if (REMOTE) {
+    const code = `<code>${esc(pairing.session)}</code>`;
+    if (pairingClosed) {
+      root.innerHTML = `<div class="wait-box"><b>Your laptop started a new session</b><p>This phone was paired for session ${code}, which has ended (Reset for the meeting or a new session). On the laptop: notes window → Presenter tools → <b>Pair my phone</b>, then scan the new code with this phone.</p></div>`;
+      return;
+    }
     const none = !Object.keys(edits()).length && !Object.keys(rawKpis()).length;
-    root.innerHTML = `<div class="wait-box"><b>Paired with your laptop</b><p>Session <code>${esc(pairing.session)}</code>. Waiting for the presenter page: open it on your laptop, and this phone follows it by itself.</p>${none ? `<p class="t-fine">No script on this phone yet: once it connects, open Phone remote at the bottom and use Import a file…</p>` : ""}<p class="t-fine" id="w-status"></p></div>`;
+    const script = none ? `<p class="t-fine">No script on this phone yet: once it connects, open Phone remote at the bottom and use Import a file…</p>` : "";
+    root.innerHTML = noAnswer
+      ? `<div class="wait-box"><b>No answer from your laptop yet</b><p>On the laptop, check that the presenter page is open, awake and online, and that its session (notes window → Presenter tools) is ${code}. If it’s a different one, press <b>Pair my phone</b> there and scan the new code.</p><p><button type="button" class="ask" data-sync>Ask again</button></p>${script}<p class="t-fine" id="w-status"></p></div>`
+      : `<div class="wait-box"><b>Paired with your laptop</b><p>Session ${code}. Asking your laptop where the presentation is; this phone then follows it by itself.</p>${script}<p class="t-fine" id="w-status"></p></div>`;
+    const w = document.getElementById("w-status");
+    if (w) w.textContent = rStatus === "live" ? "Connected to the relay." : `Relay: ${rStatus}. Check this phone’s mobile data.`;
     return;
   }
   root.innerHTML = `<div class="wait-box"><b>Waiting for the presenter page…</b><p>Open host.html in this browser and press N there: this window then follows that tab. It connects by itself.</p></div>`;
@@ -446,6 +494,7 @@ root.addEventListener("submit", e => {
 });
 let linkButton = null;
 root.addEventListener("click", async e => {
+  if (e.target.closest("[data-sync]")) { askPosition(); return; }
   const t = e.target.closest("[data-tool]");
   if (t) {
     const a = t.dataset.tool;
@@ -529,6 +578,8 @@ if (REMOTE) {
     session: pairing.session,
     onMessage: onRemote,
     onStatus: s => {
+      /* Just connected and still no position after the relay's replay: ask the laptop for one */
+      if (s === "live" && rStatus !== "live") setTimeout(() => { if (!st) askPosition(); }, 1500);
       rStatus = s;
       if (st) { st.tools.status = s; paintTools(); }
       const w = document.getElementById("w-status");

@@ -73,6 +73,8 @@ textarea { width: 100%; min-height: 46vh; padding: 14px 16px; border-radius: 14p
 .link-warn { margin: 0; padding: 10px 14px; border-radius: 12px; background: #FDECEA; border: 1px solid #F2B8B5; color: #8C1D18; font-size: 14px; line-height: 1.4; font-weight: 600; }
 .wait-box { margin-top: 30vh; text-align: center; color: var(--sub); font-size: 17px; line-height: 1.5; }
 .wait-box b { color: var(--ink); font-size: 22px; }
+.wait-box p b { font-size: inherit; }
+.wait-box .ask { min-height: 48px; padding: 0 22px; border-radius: 12px; border: 0; background: var(--ink); color: #fff; font-size: 17px; font-weight: 700; }
 /* Pairing a phone (laptop only) */
 .pair { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .pair .qr { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }

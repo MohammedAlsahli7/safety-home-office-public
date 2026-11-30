@@ -45,4 +45,6 @@ export function readPairing(hash) {
   return m ? { session: m[1], key: m[2] } : null;
 }
 
-export const REMOTE_ACTIONS = ["next", "back", "intro"];
+/* The phone's presses; "sync" moves nothing: it asks the laptop to send where it is now (the relay keeps
+   messages for 12 h, so a phone opened after a long pause may find no position to follow) */
+export const REMOTE_ACTIONS = ["next", "back", "intro", "sync"];

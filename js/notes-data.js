@@ -290,6 +290,13 @@ But these count what happens on a site, on a road, or in an inbox. Working from 
 /* ---------- Live numbers ---------- */
 const COWORKER = { cat: "the cat", kids: "the kids", door: "the doorbell", chat: "the family group chat" };
 const ofN = (a, n) => (n >= config.minGroup ? `${a} of ${n}` : null);
+/* The coworker of the month, or a tie between every answer with the top count (the slide shows each one's picture) */
+function coworkerWinner(s) {
+  const top = s.coworker.top || ["", 0];
+  const tied = Object.entries(s.coworker.counts || {}).filter(([, c]) => c === top[1] && c > 0).map(([k]) => COWORKER[k]).filter(Boolean);
+  if (tied.length < 2) return COWORKER[top[0]];
+  return `a tie between ${tied.slice(0, -1).join(", ")} and ${tied.at(-1)}`;
+}
 
 export function tokens(s) {
   if (!s) return {};
@@ -311,7 +318,7 @@ export function tokens(s) {
     coffee: ok(s.fuel.n) ? String(s.fuel.coffee) : null,
     water: ok(s.fuel.n) ? String(s.fuel.water) : null,
     maxCoffee: ok(s.fuel.n) ? `${s.fuel.maxCoffee} ${s.fuel.maxCoffee === 1 ? "cup" : "cups"}` : null,
-    coworker: ok(s.coworker.n) ? COWORKER[top[0]] : null,
+    coworker: ok(s.coworker.n) ? coworkerWinner(s) : null,
     coworkerVotes: ok(s.coworker.n) ? String(top[1]) : null,
     stare: ok(s.stare.n) ? `${s.stare.best.toFixed(1)} seconds` : null,
     stepsOffice: ok(s.steps.n) ? fmtSteps(s.steps.office) : null,
@@ -329,7 +336,7 @@ export const TOKEN_HELP = {
   played: "players who finished", joined: "players who joined", c1: "confession 1, “Guilty”", c2: "confession 2", c3: "confession 3",
   news: "get every news alert", pillow: "email from the pillow", open: "laptop open at 5:00", pose: "most common pose",
   poseCount: "how many sit like it", dark: "work in the dark", coffee: "coffees yesterday, total", water: "glasses of water, total",
-  maxCoffee: "most cups, one player", coworker: "top coworker", coworkerVotes: "its votes", stare: "closest stop to 20 seconds",
+  maxCoffee: "most cups, one player", coworker: "top coworker (or the tie)", coworkerVotes: "its votes (each, on a tie)", stare: "closest stop to 20 seconds",
   stepsOffice: "steps a day on office days, average", stepsHome: "steps a day on home days, average", stepsDrop: "steps a day lost at home", stepsFewer: "walk less at home",
   verdict: "work-from-home average", low: "answered 5 or below", vote: "most-picked habit"
 };

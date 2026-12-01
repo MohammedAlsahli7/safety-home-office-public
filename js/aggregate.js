@@ -50,7 +50,9 @@ export function teamStats({ players = {}, taps = {}, votes = {} }) {
 
   const tapStats = key => {
     const vals = Object.values(taps[key] || {});
-    return { n: vals.length, guilty: count(vals, v => v === 1) };
+    /* joined travels with the taps: a confession's number shows once enough people are in the session,
+       however few tapped (the crowd is what keeps a confession anonymous) */
+    return { n: vals.length, guilty: count(vals, v => v === 1), joined: all.length };
   };
   const voteVals = Object.values(votes);
 

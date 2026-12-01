@@ -93,7 +93,7 @@ So let’s start this one on a good note. Here’s our agenda: a quick game on y
 
 (Pull the lamp cord on your screen as you say it.)
 
-Then pick a funny name and join. Nothing goes in under your real name, and there’s no camera. I only ever see team totals, and only once at least ${WORD[config.minGroup] || config.minGroup} of you have answered.
+Then pick a funny name and join. Nothing goes in under your real name, and there’s no camera. I only ever see team totals, and only once at least ${WORD[config.minGroup] || config.minGroup} of you are playing.
 
 (Press I for your introduction. A small QR code stays under the lamp, so people can keep joining. → brings you back here.)
 
@@ -290,6 +290,8 @@ But these count what happens on a site, on a road, or in an inbox. Working from 
 /* ---------- Live numbers ---------- */
 const COWORKER = { cat: "the cat", kids: "the kids", door: "the doorbell", chat: "the family group chat" };
 const ofN = (a, n) => (n >= config.minGroup ? `${a} of ${n}` : null);
+/* A confession shows from the first tap once enough people are in the session (as on the slides) */
+const confessed = c => (c.n > 0 && c.joined >= config.minGroup ? `${c.guilty} of ${c.n}` : null);
 /* The coworker of the month, or a tie between every answer with the top count (the slide shows each one's picture) */
 function coworkerWinner(s) {
   const top = s.coworker.top || ["", 0];
@@ -306,9 +308,9 @@ export function tokens(s) {
   return {
     joined: String(s.joined),
     played: String(s.done || s.joined),
-    c1: ofN(s.confess.c1.guilty, s.confess.c1.n),
-    c2: ofN(s.confess.c2.guilty, s.confess.c2.n),
-    c3: ofN(s.confess.c3.guilty, s.confess.c3.n),
+    c1: confessed(s.confess.c1),
+    c2: confessed(s.confess.c2),
+    c3: confessed(s.confess.c3),
     news: ofN(s.news.always, s.news.n),
     pillow: ofN(s.morning.counts.pillow, s.morning.n),
     open: ofN(s.logoff.open, s.logoff.n),

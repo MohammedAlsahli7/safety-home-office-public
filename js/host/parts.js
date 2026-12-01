@@ -24,9 +24,12 @@ export function share(part, n, txt, cls = "") {
   return callout(`${part} of ${n}`, txt, cls);
 }
 
-/* A confession is an aside: one quiet line under the evidence, never the main point of a slide */
+/* A confession is an aside: one quiet line under the evidence, never the main point of a slide.
+   Its number shows from the first tap once at least config.minGroup people are in the session: with the
+   whole crowd there, nobody can tell who tapped, so the number doesn't wait for five taps. */
+export const confessReady = stat => stat.n > 0 && enough(stat.joined);
 export function confess(q, stat) {
-  const ready = enough(stat.n);
+  const ready = confessReady(stat);
   return `
     <div class="confess">
       ${PHONE}

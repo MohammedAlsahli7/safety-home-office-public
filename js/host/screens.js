@@ -164,7 +164,7 @@ function cardVisual(card, r) {
         const top = r && r.counts[i] === r.max && r.max > 0;
         return `<div class="m-pose${top ? " lead" : ""}"><span class="xray">${skeletonSVG(i / 3, { w: 132, h: 165, ink: C.bone, sub: C.boneSub })}</span><span class="t">${name}</span>${r ? resBar(r.counts[i], r.n, top) : ""}</div>`;
       }).join("");
-      const avg = r ? `<div class="m-pose avg"><span class="xray">${skeletonSVG(r.avg, { w: 132, h: 165, ink: "#FFE2B3", sub: "#C9A46A" })}</span><span class="t">Team average</span><span class="n">closest to ${POSES[poseIndex(r.avg)]}</span></div>` : "";
+      const avg = r ? `<div class="m-pose avg"><span class="xray">${skeletonSVG(r.avg, { w: 132, h: 165, ink: "#FFE2B3", sub: "#C9A46A" })}</span><span class="t">Team average</span><span class="n">closest to <span style="white-space: nowrap">${POSES[poseIndex(r.avg)]}</span></span></div>` : "";
       return `<div class="m-poses${r ? " shown" : ""}">${poses}${avg}</div>`;
     }
     case "fuel":

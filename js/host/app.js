@@ -572,7 +572,7 @@ function show() {
 
 function fit() {
   const s = Math.min(innerWidth / 1280, innerHeight / 720);
-  stageEl.style.transform = `scale(${s})`;
+  stageEl.style.transform = `translate(-50%, -50%) scale(${s})`;
 }
 
 /* ---------- Navigation and phone stages ---------- */

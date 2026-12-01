@@ -109,9 +109,10 @@ function frame() {
 ${REMOTE ? `    <details class="tools" id="tools"${store.get("notes.tools", false) ? " open" : ""}>
       <summary>Phone remote</summary>
       <p class="t-line">Session <code id="t-session"></code> · relay <b id="t-status"></b></p>
-      <span class="t-fine">Back and Next here move the presentation on your laptop. Your script and slide data stay on this phone: import your file once to see your own script.</span>
+      <span class="t-fine">Back and Next here move the presentation on your laptop. Your script and slide data stay on this phone: import your file once to see your own script, and export it to keep the edits you make here.</span>
       <div class="io">
         <div class="row">
+          <button type="button" data-tool="export">Export to a file</button>
           <button type="button" data-tool="import">Import a file…</button>
           <input type="file" id="t-file" accept=".json,application/json" hidden>
           <button type="button" data-tool="unpairme">Unpair this phone</button>

@@ -176,7 +176,6 @@ function start() {
   function landing() {
     applyTheme(state.L);
     app.innerHTML = `
-      <div class="topbar">${mono("Monthly meeting · safety moment")}${mono("3 min")}</div>
       <div class="lamp-box" id="lamp">
         <div class="lamp-art"></div>
         <div class="cord" role="slider" tabindex="0" aria-label="Room light" aria-valuemin="0" aria-valuemax="100"></div>
@@ -204,7 +203,7 @@ function start() {
         <div>
           ${mono("Your answers stay yours")}
           <div class="locks">
-            ${["No login and no real names.", "Your report is worked out on this phone and stays here.", "The team sees totals only, once at least 5 people have answered."].map(t => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>${t}</span>`).join("")}
+            ${["No login and no real names.", "Your report is worked out on this phone and stays here.", "The team sees totals only, and only once at least 5 people are playing."].map(t => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span>${t}</span>`).join("")}
           </div>
         </div>
         <div class="mini-slip" aria-hidden="true">

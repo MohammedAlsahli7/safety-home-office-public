@@ -212,8 +212,7 @@ function start() {
           <span class="segs5"><i class="g"></i><i class="g"></i><i></i><i></i><i></i></span>
           <span class="k">revealed at the end</span>
         </div>
-      </div>
-      <button type="button" class="btn" data-a="join"><span>Join as <span data-nick>${esc(state.nick)}</span></span></button>`;
+      </div>`;
     drawLamp();
     showNick();
     app.onclick = e => {

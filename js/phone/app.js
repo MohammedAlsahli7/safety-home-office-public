@@ -291,6 +291,8 @@ function start() {
     });
   }
 
+  /* Two layers: the shade and its light behind the title, the cord and its bead in front of it, so a
+     pulled cord hangs over the words instead of disappearing behind them */
   function lampSVG(L) {
     const k = L / 100, bead = 126 + k * 130;
     const mix = (a, b, u) => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) + (parseInt(b.slice(i, i + 2), 16) - parseInt(a.slice(i, i + 2), 16)) * u).toString(16).padStart(2, "0")).join("");
@@ -305,9 +307,11 @@ function start() {
         <circle cx="175" cy="102" r="62" fill="url(#lampHalo)" opacity="${k.toFixed(2)}"/>
         <path d="M132 100 Q135 64 175 62 Q215 64 218 100 Z" fill="#1E2A33" stroke="#3A4A55" stroke-width="2"/>
         <ellipse cx="175" cy="101" rx="21" ry="7" fill="${mix("#3A4650", "#FFE6A8", k)}"/>
+      </svg>
+      <svg class="lamp-front" viewBox="0 0 350 300" aria-hidden="true">
         <path d="M206 100 V${bead.toFixed(1)}" style="stroke: var(--muted)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="0.1 5"/>
         <circle cx="206" cy="${bead.toFixed(1)}" r="12" style="fill: var(--accent)" stroke="#05090D" stroke-width="2"/>
-        ${k < 0.6 ? `<text x="226" y="${(bead + 4).toFixed(1)}" style="fill: var(--accentText); font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.12em">PULL</text>` : ""}
+        ${k < 0.4 ? `<text x="226" y="${(bead + 4).toFixed(1)}" style="fill: var(--accentText); font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.12em">PULL</text>` : ""}
       </svg>`;
   }
 

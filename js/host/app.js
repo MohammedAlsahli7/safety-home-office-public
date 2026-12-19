@@ -327,7 +327,8 @@ function boot() {
   if (config.demo) {
     const announce = !store.get("host.demoJoined." + session);
     store.set("host.demoJoined." + session, true);
-    demo = startDemo(m => { onMessage(m); if (m.t === "join" && announce) relay.send(m); }, { instant: screen > SCREENS.findIndex(s => s.id === "join") });
+    /* The first time, they join over a few minutes as a real room does; after a reload, all at once */
+    demo = startDemo(m => { onMessage(m); if (m.t === "join" && announce) relay.send(m); }, { instant: !announce || screen > SCREENS.findIndex(s => s.id === "join") });
     demo.catchUp(SCREENS.slice(0, screen).map(s => s.stage));
   }
   show();

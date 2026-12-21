@@ -77,7 +77,8 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .status { position: absolute; right: 64px; top: 20px; display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--grey); }
 .status[data-s="live"] i { background: var(--good); }
-.status[data-s="offline"] i { background: #C0392B; }
+.status[data-s="offline"] i, .status[data-s="refused"] i, .status[data-s="unsent"] i { background: #C0392B; }
+.status[data-s="refused"], .status[data-s="unsent"] { color: #A93226; font-weight: 600; }
 .window { position: relative; display: block; height: 70px; border-radius: 4px; border: 3px solid #B9AE9C; }
 .window::before, .window::after { content: ""; position: absolute; background: #B9AE9C; }
 .window::before { left: 50%; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; }
@@ -299,6 +300,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 #corner { position: absolute; right: 0; top: 0; z-index: 6; width: 150px; height: 84px; padding: 0; border: 0; background: transparent; cursor: default; -webkit-tap-highlight-color: transparent; }
 #corner:focus { outline: none; }
 #tools code { font-family: var(--mono); font-size: 13px; word-break: break-all; }
+#tools .why { padding: 10px 12px; border-radius: 10px; background: #FBEAE8; color: #7B241C; font-size: 13px; line-height: 1.4; }
 #tools button { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); text-align: left; }
 #tools button.strong { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 700; }
 /* A demo can't be mistaken for the meeting: simulated players are playing */

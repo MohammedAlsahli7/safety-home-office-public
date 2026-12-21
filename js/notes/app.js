@@ -8,7 +8,7 @@ import { BUILD } from "../config.js";
 import { loadKpis, rawKpis, saveKpis } from "../kpis.js";
 import { CARDS } from "../content.js";
 import { TITLES, TARGETS, DEFAULTS, kpiDefault, tokens, TOKEN_HELP } from "../notes-data.js";
-import { createRelay } from "../relay.js";
+import { createRelay, STATUS_LABEL } from "../relay.js";
 import { applyMessage, teamStats } from "../aggregate.js";
 import { signRemote, verifyRemote, readPairing, isRemoteKey } from "../remote.js";
 import { canSign, fingerprint, verifier, stageText } from "../sign.js";
@@ -319,11 +319,13 @@ addEventListener("hashchange", () => {
 });
 /* What's wrong with the link, if anything: shown under the header */
 function linkWarning() {
+  if (REMOTE && (rStatus === "refused" || rStatus === "unsent")) return "This phone’s Back and Next aren’t reaching your laptop: the relay is refusing messages from this phone’s connection. It clears after a while; the phone keeps retrying.";
   if (REMOTE) return rStatus !== "live" ? "Not connected. Check this phone’s mobile data: the game doesn’t open on the office Wi-Fi." : Date.now() < noteUntil ? remoteNote : "";
   const now = Date.now();
   [...others].forEach(([t, at]) => { if (now - at > 10000) others.delete(t); });
   if (standingBy) return "The presenter tab this window follows is standing by: another tab took over the presentation. Press N in the tab you’re sharing to open its notes, and close this window.";
   if (st && now - lastHeard > 5000) return "Not connected to the presenter tab. If you closed or reloaded it, press N there to reconnect this window.";
+  if (st && st.tools && st.tools.why) return st.tools.why;
   if (others.size) return "Another presenter tab is open in this browser. This window follows only the tab that opened it; press N in the tab you’re sharing to follow that one. Better: close the other tab.";
   if (st && build !== BUILD) return "This window and the presenter page are different versions. Reload both (Ctrl+Shift+R).";
   return "";
@@ -358,7 +360,7 @@ function paintTools() {
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   set("t-session", t.session);
   const s = document.getElementById("t-status");
-  s.textContent = t.status;
+  s.textContent = STATUS_LABEL[t.status] || t.status;
   s.className = t.status === "live" ? "ok" : "warn";
   set("t-demo", t.demo ? " · demo" : "");
   set("t-join", t.join || "");
@@ -371,7 +373,7 @@ function paintTools() {
   if (pb && qr && qr.hidden) pb.textContent = t.paired ? "Show the pairing code again" : "Pair my phone";
   if (qr && !t.paired && !qr.hidden) { qr.hidden = true; qr.innerHTML = ""; }
   const r = document.getElementById("relay");
-  r.textContent = t.status === "live" ? "● Live" : `● ${t.status}`;
+  r.textContent = `● ${STATUS_LABEL[t.status] || t.status}`;
   r.classList.toggle("warn", t.status !== "live");
 }
 
@@ -388,7 +390,7 @@ function waiting() {
       ? `<div class="wait-box"><b>No answer from your laptop yet</b><p>On the laptop, check that the presenter page is open, awake and online, and that its session (notes window → Presenter tools) is ${code}. If it’s a different one, press <b>Pair my phone</b> there and scan the new code.</p><p><button type="button" class="ask" data-sync>Ask again</button></p>${script}<p class="t-fine" id="w-status"></p></div>`
       : `<div class="wait-box"><b>Paired with your laptop</b><p>Session ${code}. Asking your laptop where the presentation is; this phone then follows it by itself.</p>${script}<p class="t-fine" id="w-status"></p></div>`;
     const w = document.getElementById("w-status");
-    if (w) w.textContent = rStatus === "live" ? "Connected to the relay." : `Relay: ${rStatus}. Check this phone’s mobile data.`;
+    if (w) w.textContent = rStatus === "live" ? "Connected to the relay." : `Relay: ${STATUS_LABEL[rStatus] || rStatus}. Check this phone’s mobile data.`;
     return;
   }
   root.innerHTML = `<div class="wait-box"><b>Waiting for the presenter page…</b><p>Open host.html in this browser and press N there: this window then follows that tab. It connects by itself.</p></div>`;
@@ -586,7 +588,7 @@ if (REMOTE) {
       rStatus = s;
       if (st) { st.tools.status = s; paintTools(); }
       const w = document.getElementById("w-status");
-      if (w) w.textContent = s === "live" ? "Connected to the relay." : `Relay: ${s}. Check this phone’s mobile data.`;
+      if (w) w.textContent = s === "live" ? "Connected to the relay." : `Relay: ${STATUS_LABEL[s] || s}. Check this phone’s mobile data.`;
       paintLink();
     }
   });

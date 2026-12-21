@@ -9,8 +9,9 @@ import { config } from "../config.js";
 import { skeletonSVG } from "../skeleton.js";
 import { TILE_ART, ROUTES, standRing, newsPhone, cupTower, waterGlass, stepsRings } from "../phone/art.js";
 import { C, CORD, esc, lamp, qrSVG, roomColours } from "./parts.js";
+import { STATUS_LABEL } from "../relay.js";
 
-export const statusChip = status => `<span class="status" data-s="${status}"><i></i>${{ live: "Live", connecting: "Connecting", reconnecting: "Reconnecting", offline: "Offline", idle: "Starting" }[status] || status}</span>`;
+export const statusChip = status => `<span class="status" data-s="${status}"><i></i>${STATUS_LABEL[status] || status}</span>`;
 const slot = (name, tag = "span", attrs = "") => `<${tag} data-live="${name}" ${attrs}></${tag}>`;
 
 /* ---------- Introduction: who's presenting (from the private slide data, never from the code).

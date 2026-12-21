@@ -94,6 +94,8 @@ function start() {
     onMessage: m => {
       if (m && m.t === "stage" && typeof m.s === "string") chain = chain.then(() => acceptStage(m)).catch(() => {});
       else if (m && m.t === "join" && typeof m.p === "string" && typeof m.n === "string") seenJoin(m.p, m.n);
+      /* A demo's simulated players, all in one message */
+      else if (m && m.t === "joins" && Array.isArray(m.list)) m.list.slice(0, 20).forEach(j => { if (j && typeof j.p === "string" && typeof j.n === "string") seenJoin(j.p, j.n); });
     }
   });
   relay.connect();

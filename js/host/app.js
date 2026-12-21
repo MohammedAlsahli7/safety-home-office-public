@@ -12,7 +12,7 @@
    N speaker notes · P presenter tools */
 import { config, isSessionCode, BUILD } from "../config.js";
 import { store, randomCode } from "../store.js";
-import { createRelay } from "../relay.js";
+import { createRelay, STATUS_LABEL, statusWhy } from "../relay.js";
 import { newRemoteKey, signRemote, verifyRemote, pairingUrl, REMOTE_ACTIONS } from "../remote.js";
 import { keepAwake } from "../wake.js";
 import { teamStats, applyMessage } from "../aggregate.js";
@@ -170,7 +170,7 @@ function postNotes() {
   notesChannel.postMessage({
     type: "state", tab: TAB, build: BUILD, ...position(),
     screenStartedAt: cardStarted, gameStartedAt, talkStartedAt, stats: lastStats,
-    tools: { session, status, demo: !!config.demo, join: joinUrl(), motion: motionOn(), paired: !!remoteKey }
+    tools: { session, status, why: statusWhy(status, relay && relay.sendCode), demo: !!config.demo, join: joinUrl(), motion: motionOn(), paired: !!remoteKey }
   });
 }
 
@@ -323,13 +323,15 @@ function boot() {
     onStatus: s => { status = s; scheduleRender(); renderTools(); }
   });
   relay.connect();
-  /* Simulated players play on this laptop only. Their joins go out once per session, so real phones
-     skip their names. After a reload they catch up at once on every screen already shown. */
+  /* Simulated players play on this laptop only. Their names go out once per session, as one message
+     (the relay counts messages), so real phones skip them. After a reload they catch up at once on every
+     screen already shown. */
   if (config.demo) {
     const announce = !store.get("host.demoJoined." + session);
     store.set("host.demoJoined." + session, true);
     /* The first time, they join over a few minutes as a real room does; after a reload, all at once */
-    demo = startDemo(m => { onMessage(m); if (m.t === "join" && announce) relay.send(m); }, { instant: !announce || screen > SCREENS.findIndex(s => s.id === "join") });
+    demo = startDemo(m => onMessage(m), { instant: !announce || screen > SCREENS.findIndex(s => s.id === "join") });
+    if (announce) relay.send({ t: "joins", p: "host", list: demo.roster });
     demo.catchUp(SCREENS.slice(0, screen).map(s => s.stage));
   }
   show();
@@ -695,7 +697,8 @@ function renderTools() {
   toolsEl.innerHTML = `
     <div class="tools-head"><h2>Presenter tools</h2><button type="button" data-a="close" aria-label="Close the presenter tools">Close</button></div>
     <span style="color: #5F6A6B; font-size: 12px">The same tools are in the speaker notes window (N), so during the meeting you never need to open this panel on the shared screen. On a phone or tablet, tap the slide’s top-right corner (where Live shows on the game screens) to open this panel, and Close to put it away.</span>
-    <span>Session <code>${esc(session)}</code> · relay <b>${esc(status)}</b>${config.demo ? " · demo" : ""}</span>
+    <span>Session <code>${esc(session)}</code> · relay <b>${esc(STATUS_LABEL[status] || status)}</b>${config.demo ? " · demo" : ""}</span>
+    ${statusWhy(status, relay && relay.sendCode) ? `<span class="why">${esc(statusWhy(status, relay && relay.sendCode))}</span>` : ""}
     <span>Join link</span><code>${esc(joinUrl())}</code>
     <button type="button" data-a="copy">Copy join link</button>
     <button type="button" data-a="notes">Open speaker notes (N): a separate window only you see</button>

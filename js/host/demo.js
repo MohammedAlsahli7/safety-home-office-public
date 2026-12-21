@@ -6,8 +6,10 @@
    Their timing comes from the two real sessions (15 Nov, 40 players; 2 Dec, 236 players): seconds
    from a screen appearing to each answer, as quantiles p0, p10, p25, p50, p75, p90, p98. Each player
    draws its own time from these, spread over the whole curve, so the answered count climbs like a real
-   room's: a quick few, most between 10 and 30 seconds, a slow tail. Joins come in over a few minutes,
-   and a player who joins after a card was shown starts from the card on screen, like a real phone. */
+   room's: a quick few, most between 10 and 30 seconds, a slow tail. Joins are the exception: the real
+   rooms took minutes (people scanned while the presenter talked), which is too slow to rehearse with,
+   so they come in over about 20 seconds instead, half in the first 6. A player who joins after a card
+   was shown starts from the card on screen, like a real phone. */
 import { NICKNAMES, CARDS } from "../content.js";
 
 const QUANT = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 0.98];
@@ -20,7 +22,7 @@ const TIMING = {
   },
   stareStart: [5.1, 7.9, 9.8, 15.5, 20.5, 29.8, 50.1],   /* before pressing Start; the stop adds the player's own count */
   taps: { c1: [2, 8, 10, 15, 25, 33, 45], c2: [3, 4, 6, 9, 15, 23, 28], c3: [3, 5, 6, 8, 14, 38, 64], vote: [4, 7, 9, 14, 18, 20, 22] },
-  join: [0, 14, 28, 46, 76, 151, 258],   /* after the demo opens: half in about 45 s, a few once the game has begun */
+  join: [0, 1.5, 3, 6, 10, 15, 20],   /* after the demo opens: half in about 6 s, all in about 20 s (the real rooms took minutes) */
   done: [0, 0, 0, 0, 1, 15, 30]          /* the private report, after the wrap-up */
 };
 /* The cards you drag or count send their draft when the presenter moves on, like a real phone's */
@@ -113,6 +115,8 @@ export function startDemo(send, { instant = false } = {}) {
   }));
 
   return {
+    /* Who they are, so real phones skip their names: sent over the relay as one message, not fourteen */
+    roster: players.map(({ p, n }) => ({ p, n })),
     /* After a reload: answer every screen already shown, straight away */
     catchUp(stages) {
       now = true;

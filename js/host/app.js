@@ -29,9 +29,10 @@ import { canSign, newHostKey, signer, verifier, stageText, fingerprint, b64url, 
 const stageEl = document.getElementById("stage");
 const toolsEl = document.getElementById("tools");
 const hintEl = document.getElementById("hint");
-stageEl.innerHTML = `<div id="screen"></div><div id="controls"></div>`;
+stageEl.innerHTML = `<div id="screen"></div><div id="controls"></div><button type="button" id="corner" aria-label="Presenter tools"></button>`;
 const screenEl = document.getElementById("screen");
 const controlsEl = document.getElementById("controls");
+const cornerEl = document.getElementById("corner");
 
 /* The parts of the meeting this presenter runs, read once: changing them in the private data reloads the page */
 const PARTS_ON = loadKpis().parts;
@@ -662,7 +663,7 @@ document.addEventListener("keydown", e => {
   else if (k === "Home") go(0);
   else if (k === "i" || k === "I") toggleIntro();
   else if (k === "f" || k === "F") toggleFullscreen();
-  else if (k === "p" || k === "P") { toolsEl.hidden = !toolsEl.hidden; renderTools(); }
+  else if (k === "p" || k === "P") toggleTools();
   else if (k === "n" || k === "N") openNotes();
   else if (k === "Escape") { if (!toolsEl.hidden) toolsEl.hidden = true; else toggleIntro(false); }
 });
@@ -683,16 +684,22 @@ function savedLine() {
     : "Saved here: an older copy with no date. Paste the latest docs/kpis.json.";
   return `<span style="font-size: 12px; font-weight: 700; color: ${k.updated || !has ? "#1E7F55" : "#A15C00"}">${text}</span>`;
 }
+function toggleTools() { toolsEl.hidden = !toolsEl.hidden; renderTools(); }
+/* On a phone or tablet there is no P key: the top-right corner of the stage (where Live sits on the game
+   screens) is an invisible button that opens the tools, on every screen; their Close button puts them away */
+cornerEl.addEventListener("click", e => { e.preventDefault(); toggleTools(); });
+
 function renderTools() {
   if (toolsEl.hidden) return;
   if (toolsEl.contains(document.activeElement) && ["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
   toolsEl.innerHTML = `
-    <h2>Presenter tools</h2>
-    <span style="color: #5F6A6B; font-size: 12px">The same tools are in the speaker notes window (N), so during the meeting you never need to open this panel on the shared screen.</span>
+    <div class="tools-head"><h2>Presenter tools</h2><button type="button" data-a="close" aria-label="Close the presenter tools">Close</button></div>
+    <span style="color: #5F6A6B; font-size: 12px">The same tools are in the speaker notes window (N), so during the meeting you never need to open this panel on the shared screen. On a phone or tablet, tap the slide’s top-right corner (where Live shows on the game screens) to open this panel, and Close to put it away.</span>
     <span>Session <code>${esc(session)}</code> · relay <b>${esc(status)}</b>${config.demo ? " · demo" : ""}</span>
     <span>Join link</span><code>${esc(joinUrl())}</code>
     <button type="button" data-a="copy">Copy join link</button>
     <button type="button" data-a="notes">Open speaker notes (N): a separate window only you see</button>
+    <button type="button" data-a="full">Full screen (F)</button>
     <button type="button" data-a="talk">Skip to the talk${PARTS_ON.kpis ? " (KPI slides)" : ""}</button>
     <button type="button" data-a="motion">Animations: ${motionOn() ? "on" : "off"}</button>
     <button type="button" data-a="reset" class="strong">Reset for the meeting: no demo players, no answers, new QR code, opens on ${PARTS_ON.agenda ? "the agenda" : "the QR code screen"}</button>
@@ -797,6 +804,8 @@ async function runTool(a) {
 
 toolsEl.addEventListener("click", async e => {
   const a = e.target.closest("[data-a]")?.dataset.a;
+  if (a === "close") { toolsEl.hidden = true; return; }
+  if (a === "full") { toolsEl.hidden = true; toggleFullscreen(); return; }
   if (a === "kpilink") {
     try { await navigator.clipboard.writeText(privateLink()); e.target.textContent = "Copied. Share it privately only."; } catch (_) { e.target.textContent = "Copy failed"; }
   } else if (a === "copy") {
